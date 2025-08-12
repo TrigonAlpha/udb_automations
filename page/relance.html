@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Suivi des Relances et Commandes</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+/* Reset & base */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0; padding: 0;
+  font-family: 'Inter', sans-serif;
+  background-color: #ffffff;  /* fond blanc */
+  color: #1f2937;             /* texte gris foncé */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  background: #f3f4f6;        /* gris très clair */
+  padding: 1rem 2rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 1000;
+}
+header h1 {
+  font-weight: 600;
+  font-size: 1.5rem;
+  margin: 0;
+  color: #111827;             /* gris foncé */
+}
+header a {
+  color: #2563eb;             /* bleu professionnel */
+  font-weight: 600;
+  text-decoration: none;
+  border: 2px solid #2563eb;
+  padding: 6px 12px;
+  border-radius: 6px;
+  transition: background-color 0.3s, color 0.3s;
+  user-select: none;
+}
+header a:hover,
+header a:focus {
+  background-color: #2563eb;
+  color: #ffffff;
+  outline: none;
+}
+main {
+  margin: 100px auto 40px;
+  max-width: 1100px;
+  padding: 0 1rem;
+  flex: 1;
+}
+h2 {
+  text-align: center;
+  margin-bottom: 1.5rem;
+  color: #2563eb;
+  font-weight: 600;
+  font-size: 1.7rem;
+}
+.controls {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+input[type="search"], select {
+  padding: 8px 12px;
+  font-size: 1rem;
+  border-radius: 6px;
+  border: 1.8px solid #2563eb;
+  background-color: #f9fafb;  /* très clair */
+  color: #1f2937;
+  transition: border-color 0.3s ease;
+  min-width: 200px;
+}
+input[type="search"]:focus, select:focus {
+  border-color: #60a5fa;
+  outline: none;
+}
+
+/* Table container with horizontal scroll */
+.table-container {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch; /* inertie iOS */
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+  margin-bottom: 2rem;
+}
+
+table {
+  min-width: 900px; /* force scroll si écran trop petit */
+  border-collapse: collapse;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 0.95rem;
+  width: 100%;
+  box-shadow: 0 0 5px rgba(0,0,0,0.1);
+  border-radius: 6px;
+}
+thead {
+  background-color: #2563eb;
+  color: white;
+}
+th, td {
+  white-space: nowrap; /* empêche le wrapping */
+  padding: 12px 14px;
+  text-align: left;
+  user-select: none;
+  border-bottom: 1px solid #e5e7eb;
+}
+tbody tr {
+  border-bottom: 1px solid #e5e7eb;
+  transition: background-color 0.3s ease;
+}
+tbody tr:hover {
+  background-color: #e0e7ff; /* bleu très clair au survol */
+}
+a.phone-link {
+  color: #10b981;
+  font-weight: 600;
+  text-decoration: none;
+}
+a.phone-link:hover {
+  text-decoration: underline;
+}
+button.action-btn {
+  background-color: #10b981;
+  border: none;
+  color: white;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+  font-size: 0.9rem;
+  user-select: none;
+}
+button.action-btn:hover:not(:disabled) {
+  background-color: #0f9f6e;
+}
+button.action-btn:disabled {
+  background-color: #4ade80aa;
+  cursor: not-allowed;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  main {
+    max-width: 95%;
+  }
+}
+@media (max-width: 720px) {
+  .controls {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  input[type="search"], select {
+    min-width: 100%;
+  }
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  min-width: 280px;
+  max-width: 350px;
+  padding: 16px 24px;
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 2px 14px rgba(0,0,0,0.1);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+  z-index: 1100;
+  font-size: 1rem;
+  user-select: none;
+  color: #111827;
+  background-color: #d1fae5; /* vert clair */
+}
+#toast.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+#toast.success {
+  background-color: #10b981;
+  color: white;
+}
+#toast.error {
+  background-color: #ef4444;
+  color: white;
+}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>Suivi des Relances et Commandes</h1>
+  <a href="dashboard.html" aria-label="Retour au tableau de bord">← Dashboard</a>
+</header>
+
+<main>
+  <h2>Liste des clients relancés</h2>
+  <div class="controls" role="region" aria-label="Filtres et recherche">
+    <input type="search" id="searchInput" placeholder="Rechercher nom ou téléphone…" aria-label="Recherche par nom ou téléphone" />
+    <select id="statusFilter" aria-label="Filtrer par statut">
+      <option value="all">Tous les statuts</option>
+      <option value="Relancé">Relancé</option>
+      <option value="Commande passée">Commande passée</option>
+      <option value="Pas de réponse">Pas de réponse</option>
+    </select>
+  </div>
+  <div class="table-container" tabindex="0" aria-label="Tableau de suivi des relances avec scroll horizontal">
+    <table aria-label="Tableau de suivi des relances">
+      <thead>
+        <tr>
+          <th>Nom</th>
+          <th>Téléphone</th>
+          <th>Produit</th>
+          <th>Statut</th>
+          <th>Nb relances</th>
+          <th>Date dernière relance</th>
+          <th>Date commande</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="clientTableBody">
+        <!-- JS remplit -->
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<div id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+<script>
+// Données exemples simulées
+const clients = [
+  {
+    id: 1,
+    name: "Michelle",
+    phone: "2250700000000",
+    product: "Biberon",
+    status: "Commande passée",
+    relances: 2,
+    lastRelance: "2025-08-11T14:30:00",
+    commandeDate: "2025-08-12T10:00:00"
+  },
+  {
+    id: 2,
+    name: "Jean",
+    phone: "2250711111111",
+    product: "Lit Bébé",
+    status: "Relancé",
+    relances: 1,
+    lastRelance: "2025-08-11T18:00:00",
+    commandeDate: null
+  },
+  {
+    id: 3,
+    name: "Awa",
+    phone: "2250722222222",
+    product: "Kangourou",
+    status: "Pas de réponse",
+    relances: 3,
+    lastRelance: "2025-08-10T09:00:00",
+    commandeDate: null
+  }
+];
+
+// Formatteur date lisible
+function formatDateTime(dateStr) {
+  if(!dateStr) return "-";
+  const options = { year: 'numeric', month: '2-digit', day: '2-digit', hour:'2-digit', minute:'2-digit' };
+  const dt = new Date(dateStr);
+  return dt.toLocaleDateString('fr-FR', options).replace(',', ' à');
+}
+
+// Crée une ligne du tableau
+function createRow(client) {
+  const tr = document.createElement('tr');
+
+  const tdName = document.createElement('td');
+  tdName.setAttribute('data-label', 'Nom');
+  tdName.textContent = client.name;
+  tr.appendChild(tdName);
+
+  const tdPhone = document.createElement('td');
+  tdPhone.setAttribute('data-label', 'Téléphone');
+  const phoneLink = document.createElement('a');
+  phoneLink.href = `https://wa.me/${client.phone}`;
+  phoneLink.textContent = client.phone;
+  phoneLink.target = '_blank';
+  phoneLink.rel = 'noopener noreferrer';
+  phoneLink.className = 'phone-link';
+  tdPhone.appendChild(phoneLink);
+  tr.appendChild(tdPhone);
+
+  const tdProduct = document.createElement('td');
+  tdProduct.setAttribute('data-label', 'Produit');
+  tdProduct.textContent = client.product || "-";
+  tr.appendChild(tdProduct);
+
+  const tdStatus = document.createElement('td');
+  tdStatus.setAttribute('data-label', 'Statut');
+  tdStatus.textContent = client.status;
+  tdStatus.style.color = {
+    "Relancé": "#fbbf24",           // orange
+    "Commande passée": "#22c55e",   // vert
+    "Pas de réponse": "#ef4444"     // rouge
+  }[client.status] || "#e0e0e0";
+  tr.appendChild(tdStatus);
+
+  const tdRelances = document.createElement('td');
+  tdRelances.setAttribute('data-label', 'Nb relances');
+  tdRelances.textContent = client.relances ?? 0;
+  tr.appendChild(tdRelances);
+
+  const tdLastRelance = document.createElement('td');
+  tdLastRelance.setAttribute('data-label', 'Date dernière relance');
+  tdLastRelance.textContent = formatDateTime(client.lastRelance);
+  tr.appendChild(tdLastRelance);
+
+  const tdCommandeDate = document.createElement('td');
+  tdCommandeDate.setAttribute('data-label', 'Date commande');
+  tdCommandeDate.textContent = formatDateTime(client.commandeDate);
+  tr.appendChild(tdCommandeDate);
+
+  const tdActions = document.createElement('td');
+  tdActions.setAttribute('data-label', 'Actions');
+  const btnRelancer = document.createElement('button');
+  btnRelancer.className = 'action-btn';
+  btnRelancer.textContent = 'Relancer à nouveau';
+  btnRelancer.disabled = client.status === "Commande passée";
+  btnRelancer.title = btnRelancer.disabled ? "Commande déjà passée" : "Envoyer une relance";
+  btnRelancer.onclick = () => {
+    // TODO: ajouter call backend pour relancer client
+    showToast(`Relance envoyée à ${client.name}`, "success");
+  };
+  tdActions.appendChild(btnRelancer);
+  tr.appendChild(tdActions);
+
+  return tr;
+}
+
+// Chargement & affichage
+function loadTable(filteredClients) {
+  const tbody = document.getElementById('clientTableBody');
+  tbody.innerHTML = '';
+  (filteredClients || clients).forEach(c => {
+    tbody.appendChild(createRow(c));
+  });
+}
+
+// Recherche + filtre
+const searchInput = document.getElementById('searchInput');
+const statusFilter = document.getElementById('statusFilter');
+
+function filterClients() {
+  const search = searchInput.value.toLowerCase();
+  const status = statusFilter.value;
+
+  const filtered = clients.filter(c => {
+    const matchSearch = c.name.toLowerCase().includes(search) || c.phone.includes(search);
+    const matchStatus = status === "all" || c.status === status;
+    return matchSearch && matchStatus;
+  });
+  loadTable(filtered);
+}
+
+searchInput.addEventListener('input', filterClients);
+statusFilter.addEventListener('change', filterClients);
+
+// Initial load
+loadTable();
+
+// Toast notification
+const toast = document.getElementById('toast');
+let toastTimeout;
+function showToast(message, type='success') {
+  toast.textContent = message;
+  toast.className = '';
+  toast.classList.add(type, 'show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 3500);
+}
+</script>
+</body>
+</html>
